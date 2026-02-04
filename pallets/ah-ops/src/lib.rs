@@ -128,6 +128,9 @@ pub mod pallet {
 		type WeightInfo: WeightInfo;
 	}
 
+	/// Type alias for AccountId to resolve FRAME v45 ambiguity.
+	pub type AccountIdOf<T> = <T as frame_system::Config>::AccountId;
+
 	/// Amount of balance that was reserved for winning a lease auction.
 	///
 	/// `unreserve_lease_deposit` can be permissionlessly called once the block number passed to
@@ -148,7 +151,7 @@ pub mod pallet {
 		(
 			NMapKey<Twox64Concat, BlockNumberFor<T>>,
 			NMapKey<Twox64Concat, ParaId>,
-			NMapKey<Twox64Concat, T::AccountId>,
+			NMapKey<Twox64Concat, AccountIdOf<T>>,
 		),
 		BalanceOf<T>,
 		OptionQuery,
@@ -172,9 +175,9 @@ pub mod pallet {
 		(
 			NMapKey<Twox64Concat, BlockNumberFor<T>>,
 			NMapKey<Twox64Concat, ParaId>,
-			NMapKey<Twox64Concat, T::AccountId>,
+			NMapKey<Twox64Concat, AccountIdOf<T>>,
 		),
-		(T::AccountId, BalanceOf<T>),
+		(AccountIdOf<T>, BalanceOf<T>),
 		OptionQuery,
 	>;
 
@@ -193,7 +196,7 @@ pub mod pallet {
 		(
 			NMapKey<Twox64Concat, BlockNumberFor<T>>,
 			NMapKey<Twox64Concat, ParaId>,
-			NMapKey<Twox64Concat, T::AccountId>,
+			NMapKey<Twox64Concat, AccountIdOf<T>>,
 		),
 		BalanceOf<T>,
 		OptionQuery,
@@ -239,14 +242,14 @@ pub mod pallet {
 	pub enum Event<T: Config> {
 		/// Some lease reserve could not be unreserved and needs manual cleanup.
 		LeaseUnreserveRemaining {
-			depositor: T::AccountId,
+			depositor: AccountIdOf<T>,
 			para_id: ParaId,
 			remaining: BalanceOf<T>,
 		},
 
 		/// Some amount for a crowdloan reserve could not be unreserved and needs manual cleanup.
 		CrowdloanUnreserveRemaining {
-			depositor: T::AccountId,
+			depositor: AccountIdOf<T>,
 			para_id: ParaId,
 			remaining: BalanceOf<T>,
 		},
@@ -257,14 +260,14 @@ pub mod pallet {
 			/// The parachain ID that had its account migrated.
 			para_id: u16,
 			/// The old account that was migrated out of.
-			from: T::AccountId,
+			from: AccountIdOf<T>,
 			/// The new account that was migrated into.
-			to: T::AccountId,
+			to: AccountIdOf<T>,
 			/// The derivation path that was used to translate the account.
 			derivation_path: Vec<u16>,
 		},
 		/// Failed to re-bond some migrated funds.
-		FailedToBond { account: T::AccountId, amount: BalanceOf<T> },
+		FailedToBond { account: AccountIdOf<T>, amount: BalanceOf<T> },
 	}
 
 	#[pallet::pallet]
@@ -285,7 +288,7 @@ pub mod pallet {
 		pub fn unreserve_lease_deposit(
 			origin: OriginFor<T>,
 			block: BlockNumberFor<T>,
-			depositor: Option<T::AccountId>,
+			depositor: Option<AccountIdOf<T>>,
 			para_id: ParaId,
 		) -> DispatchResult {
 			let sender = ensure_signed(origin)?;
@@ -306,7 +309,7 @@ pub mod pallet {
 		pub fn withdraw_crowdloan_contribution(
 			origin: OriginFor<T>,
 			block: BlockNumberFor<T>,
-			depositor: Option<T::AccountId>,
+			depositor: Option<AccountIdOf<T>>,
 			para_id: ParaId,
 		) -> DispatchResult {
 			let sender = ensure_signed(origin)?;
@@ -328,7 +331,7 @@ pub mod pallet {
 		pub fn unreserve_crowdloan_reserve(
 			origin: OriginFor<T>,
 			block: BlockNumberFor<T>,
-			depositor: Option<T::AccountId>,
+			depositor: Option<AccountIdOf<T>>,
 			para_id: ParaId,
 		) -> DispatchResult {
 			let sender = ensure_signed(origin)?;
@@ -348,7 +351,7 @@ pub mod pallet {
 		})]
 		pub fn transfer_to_post_migration_treasury(
 			origin: OriginFor<T>,
-			asset_id: Box<<T::Fungibles as FungiblesInspect<T::AccountId>>::AssetId>,
+			asset_id: Box<<T::Fungibles as FungiblesInspect<AccountIdOf<T>>>::AssetId>,
 		) -> DispatchResultWithPostInfo {
 			ensure_signed(origin)?;
 
@@ -390,8 +393,8 @@ pub mod pallet {
 			origin: OriginFor<T>,
 			para_id: u16,
 			derivation_path: Vec<u16>,
-			old_account: T::AccountId,
-			new_account: T::AccountId,
+			old_account: AccountIdOf<T>,
+			new_account: AccountIdOf<T>,
 		) -> DispatchResult {
 			T::MigrateOrigin::ensure_origin(origin)?;
 
@@ -408,7 +411,7 @@ pub mod pallet {
 	impl<T: Config> Pallet<T> {
 		pub fn do_unreserve_lease_deposit(
 			block: BlockNumberFor<T>,
-			depositor: T::AccountId,
+			depositor: AccountIdOf<T>,
 			para_id: ParaId,
 		) -> Result<(), Error<T>> {
 			ensure!(block <= T::RcBlockNumberProvider::current_block_number(), Error::<T>::NotYet);
@@ -430,7 +433,7 @@ pub mod pallet {
 
 		pub fn do_withdraw_crowdloan_contribution(
 			block: BlockNumberFor<T>,
-			depositor: T::AccountId,
+			depositor: AccountIdOf<T>,
 			para_id: ParaId,
 		) -> Result<(), Error<T>> {
 			ensure!(block <= T::RcBlockNumberProvider::current_block_number(), Error::<T>::NotYet);
@@ -463,7 +466,7 @@ pub mod pallet {
 
 		pub fn do_unreserve_crowdloan_reserve(
 			block: BlockNumberFor<T>,
-			depositor: T::AccountId,
+			depositor: AccountIdOf<T>,
 			para_id: ParaId,
 		) -> Result<(), Error<T>> {
 			ensure!(block <= T::RcBlockNumberProvider::current_block_number(), Error::<T>::NotYet);
@@ -558,8 +561,8 @@ pub mod pallet {
 		pub fn do_translate_para_sovereign_child_to_sibling_derived(
 			para_id: u16,
 			derivation_path: Vec<u16>,
-			from: T::AccountId,
-			to: T::AccountId,
+			from: AccountIdOf<T>,
+			to: AccountIdOf<T>,
 		) -> Result<(), Error<T>> {
 			if derivation_path.len() > 10 {
 				return Err(Error::<T>::TooLongDerivationPath);
