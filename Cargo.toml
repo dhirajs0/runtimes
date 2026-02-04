@@ -23,9 +23,9 @@ asset-hub-polkadot-emulated-chain = { path = "integration-tests/emulated/chains/
 asset-hub-polkadot-runtime = { path = "system-parachains/asset-hubs/asset-hub-polkadot" }
 asset-test-utils = { version = "28.0.0" }
 assets-common = { version = "0.26.0", default-features = false }
-authority-discovery-primitives = { version = "38.0.0", default-features = false, package = "sp-authority-discovery" }
-babe-primitives = { version = "0.44.0", default-features = false, package = "sp-consensus-babe" }
-beefy-primitives = { version = "26.0.0", default-features = false, package = "sp-consensus-beefy" }
+authority-discovery-primitives = { version = "39.0.0", default-features = false, package = "sp-authority-discovery" }
+babe-primitives = { version = "0.45.0", default-features = false, package = "sp-consensus-babe" }
+beefy-primitives = { version = "27.0.0", default-features = false, package = "sp-consensus-beefy" }
 binary-merkle-tree = { version = "16.0.0", default-features = false }
 bp-asset-hub-kusama = { path = "system-parachains/asset-hubs/asset-hub-kusama/primitives", default-features = false }
 bp-asset-hub-polkadot = { path = "system-parachains/asset-hubs/asset-hub-polkadot/primitives", default-features = false }
@@ -238,30 +238,30 @@ snowbridge-runtime-common = { version = "0.18.0", default-features = false }
 snowbridge-runtime-test-common = { version = "0.20.0" }
 snowbridge-system-runtime-api = { version = "0.17.0", default-features = false }
 snowbridge-system-v2-runtime-api = { version = "0.6.0", default-features = false }
-sp-api = { version = "38.0.0", default-features = false }
-sp-application-crypto = { version = "42.0.0", default-features = false }
+sp-api = { version = "39.0.0", default-features = false }
+sp-application-crypto = { version = "43.0.0", default-features = false }
 sp-arithmetic = { version = "28.0.0", default-features = false }
-sp-block-builder = { version = "38.0.0", default-features = false }
-sp-consensus-aura = { version = "0.44.0", default-features = false }
-sp-core = { version = "38.0.1", default-features = false }
+sp-block-builder = { version = "39.0.0", default-features = false }
+sp-consensus-aura = { version = "0.45.0", default-features = false }
+sp-core = { version = "39.0.0", default-features = false }
 sp-debug-derive = { version = "14.0.0", default-features = false }
-sp-genesis-builder = { version = "0.19.0", default-features = false }
-sp-inherents = { version = "38.0.0", default-features = false }
-sp-io = { version = "42.0.0", default-features = false }
-sp-keyring = { version = "43.0.0" }
-sp-npos-elections = { version = "38.0.0", default-features = false }
-sp-offchain = { version = "38.0.0", default-features = false }
-sp-runtime = { version = "43.0.0", default-features = false }
-sp-session = { version = "40.0.0", default-features = false }
-sp-staking = { version = "40.0.0", default-features = false }
+sp-genesis-builder = { version = "0.20.0", default-features = false }
+sp-inherents = { version = "39.0.0", default-features = false }
+sp-io = { version = "44.0.0", default-features = false }
+sp-keyring = { version = "44.0.0" }
+sp-npos-elections = { version = "39.0.0", default-features = false }
+sp-offchain = { version = "39.0.0", default-features = false }
+sp-runtime = { version = "45.0.0", default-features = false }
+sp-session = { version = "41.0.0", default-features = false }
+sp-staking = { version = "41.0.0", default-features = false }
 sp-std = { version = "14.0.0", default-features = false }
-sp-state-machine = { version = "0.47.0", default-features = false }
+sp-state-machine = { version = "0.48.0", default-features = false }
 sp-storage = { version = "22.0.0", default-features = false }
-sp-tracing = { version = "18.0.0", default-features = false }
-sp-transaction-pool = { version = "38.0.0", default-features = false }
-sp-trie = { version = "41.0.0", default-features = false }
-sp-version = { version = "41.0.0", default-features = false }
-sp-weights = { version = "33.0.0", default-features = false }
+sp-tracing = { version = "19.0.0", default-features = false }
+sp-transaction-pool = { version = "39.0.0", default-features = false }
+sp-trie = { version = "42.0.0", default-features = false }
+sp-version = { version = "42.0.0", default-features = false }
+sp-weights = { version = "33.2.0", default-features = false }
 substrate-wasm-builder = { version = "30.0.0" }
 system-parachains-constants = { path = "system-parachains/constants", default-features = false }
 system-parachains-common = { path = "system-parachains/common", default-features = false }
