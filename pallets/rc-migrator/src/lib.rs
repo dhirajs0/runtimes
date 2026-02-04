@@ -667,6 +667,8 @@ pub mod pallet {
 		type MultisigMaxVotesPerRound: Get<u32>;
 	}
 
+	pub type AccountIdOf<T> = <T as frame_system::Config>::AccountId;
+
 	#[pallet::error]
 	pub enum Error<T> {
 		Unreachable,
@@ -778,9 +780,9 @@ pub mod pallet {
 		/// The manager account id was set.
 		ManagerSet {
 			/// The old manager account id.
-			old: Option<T::AccountId>,
+			old: Option<AccountIdOf<T>>,
 			/// The new manager account id.
-			new: Option<T::AccountId>,
+			new: Option<AccountIdOf<T>>,
 		},
 		/// An XCM message was sent.
 		XcmSent { origin: Location, destination: Location, message: Xcm<()>, message_id: XcmHash },
@@ -789,14 +791,14 @@ pub mod pallet {
 		/// The accounts to be preserved on Relay Chain were set.
 		AccountsPreserved {
 			/// The accounts that will be preserved.
-			accounts: Vec<T::AccountId>,
+			accounts: Vec<AccountIdOf<T>>,
 		},
 		/// The canceller account id was set.
 		CancellerSet {
 			/// The old canceller account id.
-			old: Option<T::AccountId>,
+			old: Option<AccountIdOf<T>>,
 			/// The new canceller account id.
-			new: Option<T::AccountId>,
+			new: Option<AccountIdOf<T>>,
 		},
 		/// The migration was paused.
 		MigrationPaused {
@@ -833,7 +835,7 @@ pub mod pallet {
 	pub type RcAccounts<T: Config> = CountedStorageMap<
 		_,
 		Twox64Concat,
-		T::AccountId,
+		AccountIdOf<T>,
 		accounts::AccountState<T::Balance>,
 		OptionQuery,
 	>;
@@ -868,7 +870,7 @@ pub mod pallet {
 	/// Boolean value is whether they have been migrated to the Asset Hub. Needed for idempotency.
 	#[pallet::storage]
 	pub type PureProxyCandidatesMigrated<T: Config> =
-		StorageMap<_, Twox64Concat, T::AccountId, bool, OptionQuery>;
+		StorageMap<_, Twox64Concat, AccountIdOf<T>, bool, OptionQuery>;
 
 	/// The pending XCM response queries and their XCM hash referencing the message in the
 	/// [`PendingXcmMessages`] storage.
@@ -900,13 +902,13 @@ pub mod pallet {
 	/// This account id has similar privileges to [`Config::AdminOrigin`] except that it
 	/// can not set the manager account id via `set_manager` call.
 	#[pallet::storage]
-	pub type Manager<T: Config> = StorageValue<_, T::AccountId, OptionQuery>;
+	pub type Manager<T: Config> = StorageValue<_, AccountIdOf<T>, OptionQuery>;
 
 	/// An optional account id of a canceller.
 	///
 	/// This account id can only stop scheduled migration.
 	#[pallet::storage]
-	pub type Canceller<T: Config> = StorageValue<_, T::AccountId, OptionQuery>;
+	pub type Canceller<T: Config> = StorageValue<_, AccountIdOf<T>, OptionQuery>;
 
 	/// The block number at which the migration began and the pallet's extrinsics were locked.
 	///
@@ -1200,7 +1202,7 @@ pub mod pallet {
 		/// can not set the manager account id via `set_manager` call.
 		#[pallet::call_index(7)]
 		#[pallet::weight(T::RcWeightInfo::set_manager())]
-		pub fn set_manager(origin: OriginFor<T>, new: Option<T::AccountId>) -> DispatchResult {
+		pub fn set_manager(origin: OriginFor<T>, new: Option<AccountIdOf<T>>) -> DispatchResult {
 			<T as Config>::AdminOrigin::ensure_origin(origin)?;
 			if let Some(ref who) = new {
 				ensure!(
@@ -1277,7 +1279,7 @@ pub mod pallet {
 		})]
 		pub fn preserve_accounts(
 			origin: OriginFor<T>,
-			accounts: Vec<T::AccountId>,
+			accounts: Vec<AccountIdOf<T>>,
 		) -> DispatchResultWithPostInfo {
 			Self::ensure_admin_or_manager(origin.clone())?;
 			for account in &accounts {
@@ -1299,7 +1301,7 @@ pub mod pallet {
 		#[pallet::weight(T::RcWeightInfo::set_manager())] // same as `set_manager`
 		pub fn set_canceller(
 			origin: OriginFor<T>,
-			new: Option<T::AccountId>,
+			new: Option<AccountIdOf<T>>,
 		) -> DispatchResultWithPostInfo {
 			Self::ensure_admin_or_manager(origin.clone())?;
 			if let Some(ref who) = new {
@@ -1419,7 +1421,7 @@ pub mod pallet {
 	}
 
 	impl<T: frame_system::Config> Pallet<T> {
-		pub fn manager_multisig_id() -> T::AccountId {
+		pub fn manager_multisig_id() -> AccountIdOf<T> {
 			let pallet_id = PalletId(*b"rcmigmts");
 			pallet_id.into_account_truncating()
 		}
@@ -1651,7 +1653,7 @@ pub mod pallet {
 				},
 				MigrationStage::AccountsMigrationOngoing { last_key } => {
 					let res =
-						with_transaction_opaque_err::<Option<T::AccountId>, Error<T>, _>(|| {
+						with_transaction_opaque_err::<Option<AccountIdOf<T>>, Error<T>, _>(|| {
 							match AccountsMigrator::<T>::migrate_many(last_key, &mut weight_counter)
 							{
 								Ok(last_key) => TransactionOutcome::Commit(Ok(last_key)),
@@ -2729,7 +2731,7 @@ pub mod pallet {
 			Ok(())
 		}
 
-		pub fn teleport_tracking() -> Option<(T::AccountId, MintLocation)> {
+		pub fn teleport_tracking() -> Option<(AccountIdOf<T>, MintLocation)> {
 			let stage = RcMigrationStage::<T>::get();
 			if stage.is_finished() || stage.is_ongoing() {
 				None

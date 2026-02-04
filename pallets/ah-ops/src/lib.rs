@@ -128,7 +128,6 @@ pub mod pallet {
 		type WeightInfo: WeightInfo;
 	}
 
-	/// Type alias for AccountId to resolve FRAME v45 ambiguity.
 	pub type AccountIdOf<T> = <T as frame_system::Config>::AccountId;
 
 	/// Amount of balance that was reserved for winning a lease auction.

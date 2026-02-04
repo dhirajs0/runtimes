@@ -204,6 +204,8 @@ pub mod pallet {
 		type WeightInfo: WeightInfo;
 	}
 
+	pub type AccountIdOf<T> = <T as frame_system::Config>::AccountId;
+
 	impl<T: Config<I>, I: 'static> OnSystemEvent for Pallet<T, I> {
 		fn on_validation_data(validation_data: &PersistedValidationData) {
 			let Some((block, hash)) = T::RemoteProxy::block_to_storage_root(validation_data) else {
@@ -387,8 +389,8 @@ pub mod pallet {
 
 	impl<T: Config<I>, I: 'static> Pallet<T, I> {
 		fn do_remote_proxy(
-			who: T::AccountId,
-			real: T::AccountId,
+			who: AccountIdOf<T>,
+			real: AccountIdOf<T>,
 			force_proxy_type: Option<T::ProxyType>,
 			call: <T as pallet_proxy::Config>::RuntimeCall,
 			proof: RemoteProxyProof<RemoteBlockNumberOf<T, I>>,
@@ -432,12 +434,12 @@ pub mod pallet {
 					>::decode(&mut &value[..])
 					.map_err(|_| Error::<T, I>::ProxyDefinitionDecodingFailed)?;
 
-					let f = |x: &ProxyDefinition<
-						T::AccountId,
-						T::ProxyType,
-						BlockNumberFor<T>,
-					>|
-					 -> bool {
+				let f = |x: &ProxyDefinition<
+					AccountIdOf<T>,
+					T::ProxyType,
+					BlockNumberFor<T>,
+				>|
+				 -> bool {
 						x.delegate == who &&
 							force_proxy_type.as_ref().is_none_or(|y| &x.proxy_type == y)
 					};
@@ -458,8 +460,8 @@ pub mod pallet {
 		}
 
 		fn do_proxy(
-			def: ProxyDefinition<T::AccountId, T::ProxyType, BlockNumberFor<T>>,
-			real: T::AccountId,
+			def: ProxyDefinition<AccountIdOf<T>, T::ProxyType, BlockNumberFor<T>>,
+			real: AccountIdOf<T>,
 			call: <T as pallet_proxy::Config>::RuntimeCall,
 		) {
 			use frame_support::traits::{InstanceFilter as _, OriginTrait as _};
