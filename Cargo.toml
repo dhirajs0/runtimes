@@ -72,14 +72,14 @@ encointer-kusama-runtime = { path = "system-parachains/encointer" }
 encointer-kusama-emulated-chain = { path = "integration-tests/emulated/chains/parachains/encointer/encointer-kusama" }
 encointer-primitives = { version = "~20.5.3", default-features = false }
 enumflags2 = { version = "0.7.7" }
-frame-benchmarking = { version = "44.0.0", default-features = false }
-frame-election-provider-support = { version = "44.0.0", default-features = false }
-frame-executive = { version = "44.0.0", default-features = false }
-frame-support = { version = "44.0.0", default-features = false }
-frame-system = { version = "44.0.0", default-features = false }
-frame-system-benchmarking = { version = "44.0.0", default-features = false }
-frame-system-rpc-runtime-api = { version = "38.0.0", default-features = false }
-frame-try-runtime = { version = "0.50.0", default-features = false }
+frame-benchmarking = { version = "45.0.0", default-features = false }
+frame-election-provider-support = { version = "45.0.0", default-features = false }
+frame-executive = { version = "45.0.0", default-features = false }
+frame-support = { version = "45.1.0", default-features = false }
+frame-system = { version = "45.0.0", default-features = false }
+frame-system-benchmarking = { version = "45.0.0", default-features = false }
+frame-system-rpc-runtime-api = { version = "39.0.0", default-features = false }
+frame-try-runtime = { version = "0.51.0", default-features = false }
 glutton-kusama-runtime = { path = "system-parachains/gluttons/glutton-kusama" }
 grandpa = { version = "0.39.0", package = "sc-consensus-grandpa" }
 hex-literal = { version = "0.4.1" }
