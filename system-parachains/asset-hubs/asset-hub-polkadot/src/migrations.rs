@@ -146,6 +146,57 @@ impl frame_support::traits::OnRuntimeUpgrade for MigrateBountyAccountAssets {
 	}
 }
 
+/// One-shot correction of a bounty's recorded `value` so funds already sitting in its account
+/// become awardable.
+///
+/// Context: the target bounty was created with a nominal `value` (e.g. 1 DOT), but a much larger
+/// sum (~80k DOT) was later transferred into its derived account out-of-band. `award_bounty` and
+/// `close_bounty` only ever move the *recorded* `value`, so the surplus is stranded. The in-pallet
+/// fix (`increase_value`) is not available on the deployed `pallet-multi-asset-bounties` version,
+/// so we correct the value once here to match the account's actual native (DOT) balance; a
+/// subsequent curator `award_bounty` can then release the full amount.
+///
+/// Idempotent and safe to leave in place: only ever *raises* `value` (never lowers), and is a
+/// no-op if the bounty is absent or already at/above the account balance.
+pub struct IncreaseBountyValueToAccountBalance;
+impl frame_support::traits::OnRuntimeUpgrade for IncreaseBountyValueToAccountBalance {
+	fn on_runtime_upgrade() -> frame_support::weights::Weight {
+		use frame_support::traits::{Currency, Get};
+		use sp_runtime::traits::AccountIdConversion;
+
+		// TODO(governance): set the real on-chain index of the target (Kusama Vision) bounty.
+		const BOUNTY_ID: pallet_multi_asset_bounties::BountyIndex = 0;
+
+		let db_weight = <Runtime as frame_system::Config>::DbWeight::get();
+
+		// Derive the bounty account exactly as the pallet does (cf. `MigrateBountyAccountAssets`).
+		let pallet_id = <Runtime as pallet_treasury::Config>::PalletId::get();
+		let account: crate::AccountId = pallet_id.into_sub_account_truncating((
+			pallet_multi_asset_bounties::BountyAccountPrefix::get(),
+			BOUNTY_ID,
+		));
+
+		// Actual native (DOT) balance held by the pot.
+		// NOTE: assumes the bounty's `asset_kind` is native DOT. For a non-native asset the balance
+		// must be read via the matching fungibles pallet; and the exact awardable amount may need
+		// to account for the existential deposit / keep-alive on payout.
+		let balance = <crate::Balances as Currency<crate::AccountId>>::free_balance(&account);
+
+		let mut applied = false;
+		pallet_multi_asset_bounties::Bounties::<Runtime>::mutate(BOUNTY_ID, |maybe_bounty| {
+			if let Some(bounty) = maybe_bounty {
+				if bounty.value < balance {
+					bounty.value = balance;
+					applied = true;
+				}
+			}
+		});
+
+		let _ = applied;
+		db_weight.reads_writes(2, 1)
+	}
+}
+
 /// Unreleased migrations. Add new ones here:
 pub type Unreleased = (
 	// no-op if member has no trapped balance, so second run is safe.
@@ -167,6 +218,7 @@ pub type Unreleased = (
 		crate::dynamic_params::staking_election::MaxEraDuration,
 	>,
 	MigrateBountyAccountAssets,
+	IncreaseBountyValueToAccountBalance,
 );
 
 /// Migrations/checks that do not need to be versioned and can run on every update.
