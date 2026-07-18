@@ -21,6 +21,8 @@ pub type Unreleased = (
 	cumulus_pallet_xcmp_queue::migration::v6::MigrateV5ToV6<crate::Runtime>,
 	MigrateBountyAccountAssets,
 	cumulus_pallet_parachain_system::migration::Migration<crate::Runtime>,
+	// Runs after `MigrateBountyAccountAssets` so balances are read at the current derivation.
+	RaiseDotBountyValuesToBalance,
 );
 
 /// Migrations/checks that do not need to be versioned and can run on every update.
@@ -28,6 +30,52 @@ pub type Permanent = pallet_xcm::migration::MigrateToLatestXcmVersion<crate::Run
 
 /// All single block migrations that will run on the next runtime upgrade.
 pub type SingleBlockMigrations = (Unreleased, Permanent);
+
+/// One-shot: raise the recorded `value` of the DOT-denominated multi-asset bounties to the DOT
+/// balance actually held in their accounts, so the funds become spendable (child bounties / award).
+///
+/// Verified on-chain (2026-07-18): Kusama Asset Hub parent bounties 0, 1 and 2 were each created
+/// with `value = 1 DOT` but funded out-of-band with ~76,585 / ~93,335 / ~22,638 DOT respectively.
+/// The pallet caps total child-bounty spend at the recorded `value`, so the surplus (~192,558 DOT)
+/// is stranded. The in-pallet fix (`increase_value`) is not on the deployed pallet version, so this
+/// migration corrects `value` to the live balance; the curator can then allocate the full amount.
+///
+/// DOT is a foreign asset on KAH (`parents: 2, GlobalConsensus(Polkadot)`), read via `ForeignAssets`.
+/// Idempotent: only ever *raises* `value`; a no-op for absent bounties or those already at/above
+/// their balance. Scoped to the enumerated bounty ids for auditability.
+pub struct RaiseDotBountyValuesToBalance;
+impl frame_support::traits::OnRuntimeUpgrade for RaiseDotBountyValuesToBalance {
+	fn on_runtime_upgrade() -> frame_support::weights::Weight {
+		use frame_support::traits::{fungibles::Inspect, Get};
+		use sp_runtime::traits::AccountIdConversion;
+
+		// Enumerated + verified on-chain: the DOT-denominated parent bounties.
+		const DOT_BOUNTY_IDS: [pallet_multi_asset_bounties::BountyIndex; 3] = [0, 1, 2];
+
+		let pallet_id = <crate::Runtime as pallet_treasury::Config>::PalletId::get();
+		let dot = crate::xcm_config::bridging::to_polkadot::DotLocation::get();
+		let db_weight = <crate::Runtime as frame_system::Config>::DbWeight::get();
+		let mut weight = frame_support::weights::Weight::zero();
+
+		for id in DOT_BOUNTY_IDS {
+			let account: crate::AccountId = pallet_id.into_sub_account_truncating((
+				pallet_multi_asset_bounties::BountyAccountPrefix::get(),
+				id,
+			));
+			let balance =
+				<crate::ForeignAssets as Inspect<crate::AccountId>>::balance(dot.clone(), &account);
+			pallet_multi_asset_bounties::Bounties::<crate::Runtime>::mutate(id, |maybe_bounty| {
+				if let Some(bounty) = maybe_bounty {
+					if bounty.value < balance {
+						bounty.value = balance;
+					}
+				}
+			});
+			weight = weight.saturating_add(db_weight.reads_writes(2, 1));
+		}
+		weight
+	}
+}
 
 frame_support::parameter_types! {
 	pub const AhMigratorPalletName: &'static str = "AhMigrator";
