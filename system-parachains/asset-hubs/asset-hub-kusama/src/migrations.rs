@@ -316,3 +316,100 @@ mod multiblock_migrations {
 		}
 	}
 }
+
+#[cfg(test)]
+mod raise_dot_bounty_values_tests {
+	use super::RaiseDotBountyValuesToBalance;
+	use crate::{AccountId, Balance, ForeignAssets, Runtime};
+	use frame_support::traits::{
+		fungibles::{Create, Mutate},
+		Get, OnRuntimeUpgrade,
+	};
+	use pallet_multi_asset_bounties::{Bounties, Bounty, BountyStatus};
+	use polkadot_runtime_common::impls::VersionedLocatableAsset;
+	use sp_runtime::traits::AccountIdConversion;
+	use xcm::v5::{Junction::*, Location, NetworkId};
+
+	// The DOT foreign-asset location the migration reads balances in.
+	fn dot() -> Location {
+		crate::xcm_config::bridging::to_polkadot::DotLocation::get()
+	}
+
+	// Same derivation the pallet (and the migration) use for a bounty pot account.
+	fn bounty_account(id: u32) -> AccountId {
+		let pallet_id = <Runtime as pallet_treasury::Config>::PalletId::get();
+		pallet_id.into_sub_account_truncating((
+			pallet_multi_asset_bounties::BountyAccountPrefix::get(),
+			id,
+		))
+	}
+
+	fn seed_bounty(id: u32, value: Balance) {
+		let curator: AccountId = [0u8; 32].into();
+		// asset_kind is irrelevant to the migration (it reads DOT via ForeignAssets), but a
+		// well-formed value is needed to construct the bounty. Use the real DOT asset kind.
+		let asset_kind = VersionedLocatableAsset::V5 {
+			location: Location::new(1, [Parachain(1000)]),
+			asset_id: Location::new(2, [GlobalConsensus(NetworkId::Polkadot)]).into(),
+		};
+		Bounties::<Runtime>::insert(
+			id,
+			Bounty { asset_kind, value, metadata: Default::default(), status: BountyStatus::Active { curator } },
+		);
+	}
+
+	fn new_ext() -> sp_io::TestExternalities {
+		let mut ext = sp_io::TestExternalities::new_empty();
+		ext.execute_with(|| {
+			// Sufficient asset so pot accounts need no native ED to hold DOT.
+			let admin: AccountId = [1u8; 32].into();
+			<ForeignAssets as Create<AccountId>>::create(dot(), admin, true, 1).unwrap();
+		});
+		ext
+	}
+
+	#[test]
+	fn raises_value_only_upward_and_skips_absent() {
+		new_ext().execute_with(|| {
+			// #0: nominal value, funded pot -> value must be raised to the pot balance.
+			seed_bounty(0, 1);
+			<ForeignAssets as Mutate<AccountId>>::mint_into(dot(), &bounty_account(0), 1_000_000)
+				.unwrap();
+			// #1: recorded value already above pot balance -> must NOT be lowered.
+			seed_bounty(1, 5_000_000);
+			<ForeignAssets as Mutate<AccountId>>::mint_into(dot(), &bounty_account(1), 1_000).unwrap();
+			// #2: absent from storage -> migration must be a no-op (not panic / not create it).
+
+			let _ = RaiseDotBountyValuesToBalance::on_runtime_upgrade();
+
+			assert_eq!(
+				Bounties::<Runtime>::get(0).unwrap().value,
+				1_000_000,
+				"value raised to actual pot balance"
+			);
+			assert_eq!(
+				Bounties::<Runtime>::get(1).unwrap().value,
+				5_000_000,
+				"value above balance is left unchanged"
+			);
+			assert!(Bounties::<Runtime>::get(2).is_none(), "absent bounty stays absent");
+		});
+	}
+
+	#[test]
+	fn is_idempotent() {
+		new_ext().execute_with(|| {
+			seed_bounty(0, 1);
+			<ForeignAssets as Mutate<AccountId>>::mint_into(dot(), &bounty_account(0), 1_000_000)
+				.unwrap();
+
+			let _ = RaiseDotBountyValuesToBalance::on_runtime_upgrade();
+			let after_first = Bounties::<Runtime>::get(0).unwrap().value;
+			let _ = RaiseDotBountyValuesToBalance::on_runtime_upgrade();
+			let after_second = Bounties::<Runtime>::get(0).unwrap().value;
+
+			assert_eq!(after_first, 1_000_000);
+			assert_eq!(after_second, after_first, "second run makes no further change");
+		});
+	}
+}
