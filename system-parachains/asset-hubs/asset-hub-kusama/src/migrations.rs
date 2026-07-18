@@ -44,26 +44,35 @@ pub type SingleBlockMigrations = (Unreleased, Permanent);
 /// Idempotent: only ever *raises* `value`; a no-op for absent bounties or those already at/above
 /// their balance. Scoped to the enumerated bounty ids for auditability.
 pub struct RaiseDotBountyValuesToBalance;
+
+impl RaiseDotBountyValuesToBalance {
+	/// Enumerated + verified on-chain: the DOT-denominated parent bounties.
+	const DOT_BOUNTY_IDS: [pallet_multi_asset_bounties::BountyIndex; 3] = [0, 1, 2];
+
+	/// Derives a bounty's pot account (same scheme the pallet uses).
+	fn bounty_account(id: pallet_multi_asset_bounties::BountyIndex) -> crate::AccountId {
+		use frame_support::traits::Get;
+		use sp_runtime::traits::AccountIdConversion;
+		let pallet_id = <crate::Runtime as pallet_treasury::Config>::PalletId::get();
+		pallet_id
+			.into_sub_account_truncating((pallet_multi_asset_bounties::BountyAccountPrefix::get(), id))
+	}
+
+	/// The DOT balance held by `account` (DOT is a foreign asset on KAH).
+	fn dot_balance(account: &crate::AccountId) -> crate::Balance {
+		use frame_support::traits::fungibles::Inspect;
+		let dot = crate::xcm_config::bridging::to_polkadot::DotLocation::get();
+		<crate::ForeignAssets as Inspect<crate::AccountId>>::balance(dot, account)
+	}
+}
+
 impl frame_support::traits::OnRuntimeUpgrade for RaiseDotBountyValuesToBalance {
 	fn on_runtime_upgrade() -> frame_support::weights::Weight {
-		use frame_support::traits::{fungibles::Inspect, Get};
-		use sp_runtime::traits::AccountIdConversion;
-
-		// Enumerated + verified on-chain: the DOT-denominated parent bounties.
-		const DOT_BOUNTY_IDS: [pallet_multi_asset_bounties::BountyIndex; 3] = [0, 1, 2];
-
-		let pallet_id = <crate::Runtime as pallet_treasury::Config>::PalletId::get();
-		let dot = crate::xcm_config::bridging::to_polkadot::DotLocation::get();
 		let db_weight = <crate::Runtime as frame_system::Config>::DbWeight::get();
 		let mut weight = frame_support::weights::Weight::zero();
 
-		for id in DOT_BOUNTY_IDS {
-			let account: crate::AccountId = pallet_id.into_sub_account_truncating((
-				pallet_multi_asset_bounties::BountyAccountPrefix::get(),
-				id,
-			));
-			let balance =
-				<crate::ForeignAssets as Inspect<crate::AccountId>>::balance(dot.clone(), &account);
+		for id in Self::DOT_BOUNTY_IDS {
+			let balance = Self::dot_balance(&Self::bounty_account(id));
 			pallet_multi_asset_bounties::Bounties::<crate::Runtime>::mutate(id, |maybe_bounty| {
 				if let Some(bounty) = maybe_bounty {
 					if bounty.value < balance {
@@ -74,6 +83,63 @@ impl frame_support::traits::OnRuntimeUpgrade for RaiseDotBountyValuesToBalance {
 			weight = weight.saturating_add(db_weight.reads_writes(2, 1));
 		}
 		weight
+	}
+
+	#[cfg(feature = "try-runtime")]
+	fn pre_upgrade() -> Result<alloc::vec::Vec<u8>, sp_runtime::TryRuntimeError> {
+		use codec::Encode;
+		// Snapshot, per target id: (id, recorded value if the bounty exists, current DOT balance).
+		let snapshot: alloc::vec::Vec<(
+			pallet_multi_asset_bounties::BountyIndex,
+			Option<crate::Balance>,
+			crate::Balance,
+		)> = Self::DOT_BOUNTY_IDS
+			.into_iter()
+			.map(|id| {
+				let value =
+					pallet_multi_asset_bounties::Bounties::<crate::Runtime>::get(id).map(|b| b.value);
+				let balance = Self::dot_balance(&Self::bounty_account(id));
+				(id, value, balance)
+			})
+			.collect();
+		Ok(snapshot.encode())
+	}
+
+	#[cfg(feature = "try-runtime")]
+	fn post_upgrade(state: alloc::vec::Vec<u8>) -> Result<(), sp_runtime::TryRuntimeError> {
+		use codec::Decode;
+		use frame_support::ensure;
+
+		let snapshot: alloc::vec::Vec<(
+			pallet_multi_asset_bounties::BountyIndex,
+			Option<crate::Balance>,
+			crate::Balance,
+		)> = Decode::decode(&mut &state[..])
+			.map_err(|_| "RaiseDotBountyValuesToBalance: cannot decode pre-upgrade state")?;
+
+		for (id, pre_value, pre_balance) in snapshot {
+			match pallet_multi_asset_bounties::Bounties::<crate::Runtime>::get(id) {
+				// A bounty present before must end with `value == max(old_value, balance)`:
+				// raised to cover the pot, but never lowered.
+				Some(bounty) => {
+					let expected = core::cmp::max(pre_value.unwrap_or_default(), pre_balance);
+					ensure!(
+						bounty.value == expected,
+						"RaiseDotBountyValuesToBalance: value not set to max(old_value, balance)"
+					);
+					ensure!(
+						bounty.value >= pre_balance,
+						"RaiseDotBountyValuesToBalance: value still below the pot balance"
+					);
+				},
+				// A bounty absent before must remain absent (the migration must not create one).
+				None => ensure!(
+					pre_value.is_none(),
+					"RaiseDotBountyValuesToBalance: a bounty disappeared during the migration"
+				),
+			}
+		}
+		Ok(())
 	}
 }
 
